@@ -1,4 +1,4 @@
-import os, sqlite3, json, hmac, hashlib, time, secrets, logging
+import os, sqlite3, json, hmac, hashlib, time, secrets, logging, urllib.request, urllib.error
 from urllib.parse import parse_qsl
 from functools import wraps
 from flask import Flask, request, jsonify, render_template, session, redirect, flash
@@ -34,6 +34,42 @@ init_db()
 def log_event(c, uid, did, event, details=''):
     c.execute('INSERT INTO events(uid,did,event,details,ts) VALUES(?,?,?,?,?)',
               (uid, did, event, str(details)[:500], int(time.time())))
+
+def send_verified_menu(uid):
+    """Send the rewards keyboard to the Telegram user after successful web verification."""
+    if not TOKEN:
+        return False, 'BOT_TOKEN is not configured'
+    payload = {
+        'chat_id': uid,
+        'text': (
+            '🎉 WELCOME TO FROSTZEN REWARDS BOT!\n\n'
+            '🔐 Device verified successfully!\n'
+            '💰 Complete tasks and earn rewards.\n\n'
+            '👇 Select an option below.'
+        ),
+        'reply_markup': {
+            'keyboard': [
+                [{'text': '👤 Account'}, {'text': '👥 Referral'}],
+                [{'text': '🎁 Gift Code'}, {'text': '📺 Watch Ads & Earn'}],
+                [{'text': '📊 Statistics'}, {'text': '💰 My Balance'}],
+                [{'text': '💸 Withdraw'}]
+            ],
+            'resize_keyboard': True,
+            'is_persistent': True
+        }
+    }
+    req = urllib.request.Request(
+        f'https://api.telegram.org/bot{TOKEN}/sendMessage',
+        data=json.dumps(payload).encode('utf-8'),
+        headers={'Content-Type': 'application/json'}, method='POST'
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=12) as response:
+            result = json.loads(response.read().decode('utf-8'))
+        return bool(result.get('ok')), result.get('description', '')
+    except Exception as exc:
+        app.logger.exception('Telegram menu delivery failed for uid=%s', uid)
+        return False, str(exc)[:200]
 
 def telegram_user(raw):
     if not TOKEN:
@@ -105,9 +141,19 @@ def verify():
                           (user.get('username', ''), user.get('first_name', ''), label, now, uid))
                 log_event(c, uid, did, 'VERIFICATION_SUCCESS_AGAIN', 'Existing device binding confirmed')
             c.commit()
-        app.logger.info('Verification success uid=%s', uid)
-        return jsonify(ok=True, verified=True, telegram_id=uid,
-                       message='VERIFICATION SUCCESSFUL! You can return to the bot now.')
+        # Push the bot menu directly to the Telegram chat. This is what makes
+        # the menu arrive without requiring the user to type /start again.
+        menu_sent, delivery_error = send_verified_menu(uid)
+        if menu_sent:
+            with con() as c:
+                log_event(c, uid, did, 'BOT_MENU_SENT', 'Main menu delivered by Telegram Bot API')
+        else:
+            with con() as c:
+                log_event(c, uid, did, 'BOT_MENU_SEND_FAILED', delivery_error)
+        app.logger.info('Verification success uid=%s menu_sent=%s', uid, menu_sent)
+        return jsonify(ok=True, verified=True, menu_sent=menu_sent, telegram_id=uid,
+                       message=('VERIFICATION SUCCESSFUL! Your FrostZen bot menu has been sent.' if menu_sent else
+                                'Device verified, but the bot menu could not be sent. Check BOT_TOKEN and Render logs.'))
     except ValueError as exc:
         app.logger.warning('Verification rejected: %s', exc)
         return jsonify(ok=False, message=str(exc)), 400

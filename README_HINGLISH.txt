@@ -45,3 +45,10 @@ IMPORTANT
 - Telegram Web App permanent hardware/IMEI ID read nahi kar sakta. Browser localStorage random ID use hota hai; clearing storage/different WebView may appear as a new device.
 - Render Free + /tmp database is NOT durable. Production use ke liye persistent disk/managed database configure karein; otherwise deploy/restart se verified list reset ho sakti hai.
 - Verification success page Telegram WebApp close() call karta hai. Bot welcome/menu auto-send ke liye TBC ko status check karke /start par menu render karna hoga.
+
+
+AUTO MAIN MENU (NEW)
+-------------------
+Verification successful hone par website backend Telegram Bot API se user ke chat mein Main Menu bhejta hai. Iske liye Render Environment mein BOT_TOKEN bilkul sahi hona zaroori hai. User ne bot ko pehle /start kiya hona chahiye, warna Telegram bot user ko pehle message nahi bhej sakta.
+
+Render par ZIP ki updated files deploy karein, BOT_TOKEN set karein, phir website ko bot ke Web App button se open karke Verify Device karein. Successful response mein menu_sent=true aana chahiye. Agar menu_sent=false ho, Render Logs mein Telegram delivery error check karein.
