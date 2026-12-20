@@ -52,3 +52,12 @@ AUTO MAIN MENU (NEW)
 Verification successful hone par website backend Telegram Bot API se user ke chat mein Main Menu bhejta hai. Iske liye Render Environment mein BOT_TOKEN bilkul sahi hona zaroori hai. User ne bot ko pehle /start kiya hona chahiye, warna Telegram bot user ko pehle message nahi bhej sakta.
 
 Render par ZIP ki updated files deploy karein, BOT_TOKEN set karein, phir website ko bot ke Web App button se open karke Verify Device karein. Successful response mein menu_sent=true aana chahiye. Agar menu_sent=false ho, Render Logs mein Telegram delivery error check karein.
+
+
+UPDATE: REPEAT /start + SAME DEVICE BLOCK
+- Successful first verification sends the bot Main Menu only once. Repeating Verify Device will not send duplicate menus.
+- TBC_START_AUTO_VERIFY.py also avoids repeating the Main Menu on /start when API says menu_sent=true.
+- If a different Telegram account tries to verify on a browser/device already linked to another account, the attempted account receives a Telegram message: SAME DEVICE DETECTED - YOU ARE BLOCKED.
+- If an account tries another browser after already being bound, it also receives a blocked notice.
+- Deploy all updated project files to GitHub, then Render Manual Deploy > Deploy latest commit. Replace the TBC /start TPY code with the updated file and paste the same API_SHARED_SECRET privately.
+- IMPORTANT: Browser localStorage device ID is not an immutable hardware ID; clearing app/browser data or using another browser profile can bypass this device fingerprint.

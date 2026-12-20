@@ -24,10 +24,14 @@ def init_db():
     with con() as c:
         c.execute('''CREATE TABLE IF NOT EXISTS users (
             uid INTEGER PRIMARY KEY, username TEXT, name TEXT, did TEXT UNIQUE,
-            label TEXT, first_seen INTEGER, last_seen INTEGER)''')
+            label TEXT, first_seen INTEGER, last_seen INTEGER, menu_sent_at INTEGER)''')
         c.execute('''CREATE TABLE IF NOT EXISTS events (
             id INTEGER PRIMARY KEY AUTOINCREMENT, uid INTEGER, did TEXT,
             event TEXT, details TEXT, ts INTEGER)''')
+        # Safe migration for databases created by an earlier ZIP version.
+        cols = {row['name'] for row in c.execute('PRAGMA table_info(users)').fetchall()}
+        if 'menu_sent_at' not in cols:
+            c.execute('ALTER TABLE users ADD COLUMN menu_sent_at INTEGER')
         c.execute('CREATE INDEX IF NOT EXISTS idx_events_uid ON events(uid)')
 init_db()
 
@@ -70,6 +74,26 @@ def send_verified_menu(uid):
     except Exception as exc:
         app.logger.exception('Telegram menu delivery failed for uid=%s', uid)
         return False, str(exc)[:200]
+
+def send_blocked_notice(uid, reason):
+    """Notify the Telegram account that attempted to use an already-bound device."""
+    if not TOKEN:
+        return False
+    payload = {
+        'chat_id': uid,
+        'text': '🚫 SAME DEVICE DETECTED\n\nYou are blocked because this device is already linked to another Telegram account.\n\nContact the administrator if you think this is a mistake.'
+    }
+    req = urllib.request.Request(
+        f'https://api.telegram.org/bot{TOKEN}/sendMessage',
+        data=json.dumps(payload).encode('utf-8'),
+        headers={'Content-Type': 'application/json'}, method='POST'
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=12) as response:
+            return bool(json.loads(response.read().decode('utf-8')).get('ok'))
+    except Exception:
+        app.logger.exception('Blocked notice delivery failed for uid=%s reason=%s', uid, reason)
+        return False
 
 def telegram_user(raw):
     if not TOKEN:
@@ -127,11 +151,13 @@ def verify():
             if account and account['did'] != did:
                 log_event(c, uid, did, 'BLOCKED_NEW_BROWSER', 'Account already bound to another browser')
                 c.commit()
-                return jsonify(ok=False, message='This Telegram account is already linked to another browser. Contact admin.'), 403
+                send_blocked_notice(uid, 'account already bound to another browser')
+                return jsonify(ok=False, blocked=True, message='🚫 SAME DEVICE / NEW DEVICE POLICY: You are blocked. This Telegram account is already linked to another device. Contact admin.'), 403
             if browser and browser['uid'] != uid:
                 log_event(c, uid, did, 'BLOCKED_SECOND_ACCOUNT', 'Browser already linked to another Telegram account')
                 c.commit()
-                return jsonify(ok=False, message='This browser is already linked to another Telegram account. Access blocked.'), 403
+                send_blocked_notice(uid, 'browser already linked to another Telegram account')
+                return jsonify(ok=False, blocked=True, message='🚫 SAME DEVICE DETECTED — YOU ARE BLOCKED. This device is already linked to another Telegram account.'), 403
             if not account:
                 c.execute('INSERT INTO users(uid,username,name,did,label,first_seen,last_seen) VALUES(?,?,?,?,?,?,?)',
                           (uid, user.get('username', ''), user.get('first_name', ''), did, label, now, now))
@@ -141,18 +167,27 @@ def verify():
                           (user.get('username', ''), user.get('first_name', ''), label, now, uid))
                 log_event(c, uid, did, 'VERIFICATION_SUCCESS_AGAIN', 'Existing device binding confirmed')
             c.commit()
-        # Push the bot menu directly to the Telegram chat. This is what makes
-        # the menu arrive without requiring the user to type /start again.
-        menu_sent, delivery_error = send_verified_menu(uid)
-        if menu_sent:
-            with con() as c:
-                log_event(c, uid, did, 'BOT_MENU_SENT', 'Main menu delivered by Telegram Bot API')
+        # Send the menu only once, on the first successful device binding.
+        with con() as c:
+            state = c.execute('SELECT menu_sent_at FROM users WHERE uid=?', (uid,)).fetchone()
+        menu_sent = bool(state and state['menu_sent_at'])
+        delivery_error = ''
+        if not menu_sent:
+            menu_sent, delivery_error = send_verified_menu(uid)
+            if menu_sent:
+                with con() as c:
+                    c.execute('UPDATE users SET menu_sent_at=? WHERE uid=? AND menu_sent_at IS NULL', (int(time.time()), uid))
+                    log_event(c, uid, did, 'BOT_MENU_SENT', 'First verification menu delivered by Telegram Bot API')
+            else:
+                with con() as c:
+                    log_event(c, uid, did, 'BOT_MENU_SEND_FAILED', delivery_error)
         else:
             with con() as c:
-                log_event(c, uid, did, 'BOT_MENU_SEND_FAILED', delivery_error)
+                log_event(c, uid, did, 'BOT_MENU_SKIPPED_DUPLICATE', 'Menu already delivered previously')
         app.logger.info('Verification success uid=%s menu_sent=%s', uid, menu_sent)
-        return jsonify(ok=True, verified=True, menu_sent=menu_sent, telegram_id=uid,
-                       message=('VERIFICATION SUCCESSFUL! Your FrostZen bot menu has been sent.' if menu_sent else
+        return jsonify(ok=True, verified=True, menu_sent=menu_sent, menu_already_sent=bool(state and state['menu_sent_at']), telegram_id=uid,
+                       message=('VERIFICATION SUCCESSFUL! Your FrostZen bot menu has been sent.' if menu_sent and not (state and state['menu_sent_at']) else
+                                'Device already verified. Main menu was sent earlier.' if menu_sent else
                                 'Device verified, but the bot menu could not be sent. Check BOT_TOKEN and Render logs.'))
     except ValueError as exc:
         app.logger.warning('Verification rejected: %s', exc)
@@ -176,7 +211,7 @@ def tbc_status():
         row = c.execute('SELECT uid,username,name,label,first_seen,last_seen FROM users WHERE uid=?', (uid,)).fetchone()
         if row:
             log_event(c, uid, None, 'TBC_STATUS_CHECK', 'TBC bot checked verification status')
-    return jsonify(ok=True, verified=bool(row), user=dict(row) if row else None)
+    return jsonify(ok=True, verified=bool(row), menu_sent=bool(row and row['menu_sent_at']), user=dict(row) if row else None)
 
 @app.get('/health')
 def health():
