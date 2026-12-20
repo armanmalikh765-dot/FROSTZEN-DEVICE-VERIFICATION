@@ -1,0 +1,18 @@
+
+
+AUTO BOT INTEGRATION (TBC)
+==========================
+1. Deploy this website to Render as before. Set BOT_TOKEN, ADMIN_PASSWORD, SESSION_SECRET, API_SHARED_SECRET and DB_PATH.
+2. Copy the exact API_SHARED_SECRET value. Keep it private.
+3. In Telebot Creator, open the /start command and replace its code with TBC_START_AUTO_VERIFY.py.
+4. In that code, replace PASTE_YOUR_RENDER_API_SHARED_SECRET_HERE with the same API_SHARED_SECRET.
+5. Confirm WEBAPP_URL points to your live Render website.
+6. Test /start from Telegram. Unverified accounts get a Verify Device Web App button; verified accounts get the menu.
+
+IMPORTANT LIMITATIONS
+- This TBC code requires the requests Python package and permission for outbound HTTPS requests. If TBC blocks imports/network calls, this integration will not work until its supported HTTP feature is used.
+- The Web App verifies Telegram initData on the server. The API secret is only in the private TBC command and Render environment; never put it in HTML/JS or a public repo.
+- Every other rewards command (Account, Referral, Gift Code, Ads, Withdraw, etc.) must also check the same protected status API before doing its action. Protecting /start alone does not block direct command use.
+- On verification success, the user returns to Telegram and should send /start again if the bot has not automatically received a new update. Telegram Web App close() alone cannot trigger the bot's /start handler.
+- Render DB_PATH=/tmp/frostzen.db is temporary on free instances; records can disappear on restart/redeploy. Use persistent storage/database for durable device locks.
+- Browser ID is not an IMEI or permanent hardware ID. Clearing WebView/browser storage can produce a new ID.
