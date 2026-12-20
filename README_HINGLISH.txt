@@ -1,18 +1,47 @@
-FROSTZEN DEVICE VERIFICATION (Railway)
+FROSTZEN DEVICE VERIFICATION - UPDATED
 
-LIMITATION: This is browser-installation binding, NOT guaranteed physical-phone identity. Browsers cannot expose IMEI/MAC or a permanent hardware ID. It stores a random ID in localStorage and verifies Telegram WebApp initData cryptographically. It detects a second Telegram account only when the same browser/WebView storage is shared. Clearing storage, using another browser/profile/device, or Telegram WebView isolation can bypass this signal.
+RENDER ENVIRONMENT VARIABLES (Render > Service > Environment)
+1) BOT_TOKEN = apna Telegram bot token (sirf Render mein; kisi ko share mat karein)
+2) ADMIN_PASSWORD = strong admin panel password
+3) SESSION_SECRET = long random secret
+4) API_SHARED_SECRET = ek long random secret; yehi exact value TBC ke private TPY code mein bhi use hogi
+5) DB_PATH = /tmp/frostzen.db (Render Free par temporary; restart/redeploy par data mit sakta hai)
 
-DEPLOY:
-1. Deploy ZIP contents as a Railway web service.
-2. Attach persistent volume mounted at /data.
-3. Set variables: BOT_TOKEN (private bot token), ADMIN_PASSWORD (long password), SESSION_SECRET (long random value), DB_PATH=/data/frostzen.db.
-4. Deploy; open /health and expect status=ok. Admin at /admin.
+START COMMAND
+ gunicorn app:app --bind 0.0.0.0:$PORT
 
-TELEBOT CREATOR WEB APP BUTTON (replace URL with Railway HTTPS domain):
-reply_markup={"inline_keyboard":[[{"text":"📱 Device Verification","web_app":{"url":"https://YOUR-RAILWAY-DOMAIN/"}}]]}
-If TBC cannot combine inline and reply keyboards, send this as a separate message. Open from Telegram, not ordinary browser.
+DEPLOY
+- ZIP ko extract karke project root ke andar ki files GitHub repo mein replace/upload karein.
+- Render par Manual Deploy > Deploy latest commit.
+- https://YOUR-RENDER-URL/health kholkar status=ok check karein.
+- Admin: /admin/login
 
-TEST: first account on a browser profile should register; second Telegram account in same shared WebView storage should be blocked. Test actual Telegram Android behavior before relying on it.
+TBC STATUS CHECK (HTTP library available hona zaroori)
+TBC /start TPY mein server-side check ka example:
 
-IMPORTANT: This ZIP is the web service and admin dashboard only. It does not automatically protect every TBC command. Each command that awards points, handles referrals, gift codes, ads or withdrawals must also query a secure verification status endpoint before proceeding. That TBC integration remains a separate step. Admin reset clears the saved binding.
-Keep BOT_TOKEN secret. Use HTTPS and persistent /data volume.
+import requests
+uid = message.from_user.id
+API_SECRET = "SAME_API_SHARED_SECRET_AS_RENDER"
+r = requests.get(
+    "https://frostzen-device-verification.onrender.com/api/tbc/status",
+    params={"user_id": uid},
+    headers={"Authorization": "Bearer " + API_SECRET},
+    timeout=12
+)
+data = r.json()
+if not data.get("ok"):
+    bot.sendMessage("Verification status check failed. Please try again.")
+elif not data.get("verified"):
+    # Yahan apna Telegram Web App VERIFY DEVICE inline button dikhayein.
+    bot.sendMessage("Device verification required. Tap Verify Device.")
+else:
+    # Yahan apna existing FrostZen main menu code chalayein.
+    bot.sendMessage("Welcome! Device verified.")
+
+IMPORTANT
+- Ye ZIP Render par verification ko SQLite mein save karta hai, security events log karta hai, admin dashboard dikhata hai, aur protected TBC status API deta hai.
+- TBC status API integration tabhi chalegi jab Telebot Creator TPY mein requests library/HTTP requests allowed hon. Pehle TBC mein HTTP test karein. API secret ko website HTML/JS, URL, ya public repo mein kabhi na daalein.
+- Existing /start code ko upar wale status check ke saath merge karna hoga; ZIP akela TBC ke Bot.getData ko update nahi kar sakta.
+- Telegram Web App permanent hardware/IMEI ID read nahi kar sakta. Browser localStorage random ID use hota hai; clearing storage/different WebView may appear as a new device.
+- Render Free + /tmp database is NOT durable. Production use ke liye persistent disk/managed database configure karein; otherwise deploy/restart se verified list reset ho sakti hai.
+- Verification success page Telegram WebApp close() call karta hai. Bot welcome/menu auto-send ke liye TBC ko status check karke /start par menu render karna hoga.
