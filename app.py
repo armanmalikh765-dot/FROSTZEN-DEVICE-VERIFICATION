@@ -46,8 +46,8 @@ def send_verified_menu(uid):
     payload = {
         'chat_id': uid,
         'text': (
-            '🎉 WELCOME TO FROSTZEN REWARDS BOT!\n\n'
-            '🔐 Device verified successfully!\n'
+            'You are welcome, your device is verified successfully.\n\n'
+            '🎉 WELCOME TO FROSTZEN REWARDS BOT!\n'
             '💰 Complete tasks and earn rewards.\n\n'
             '👇 Select an option below.'
         ),
@@ -186,9 +186,8 @@ def verify():
                 log_event(c, uid, did, 'BOT_MENU_SKIPPED_DUPLICATE', 'Menu already delivered previously')
         app.logger.info('Verification success uid=%s menu_sent=%s', uid, menu_sent)
         return jsonify(ok=True, verified=True, menu_sent=menu_sent, menu_already_sent=bool(state and state['menu_sent_at']), telegram_id=uid,
-                       message=('VERIFICATION SUCCESSFUL! Your FrostZen bot menu has been sent.' if menu_sent and not (state and state['menu_sent_at']) else
-                                'Device already verified. Main menu was sent earlier.' if menu_sent else
-                                'Device verified, but the bot menu could not be sent. Check BOT_TOKEN and Render logs.'))
+                       message=('You are welcome, your device is verified successfully.' if menu_sent else
+                                'Device verified successfully, but the bot menu could not be sent. Check BOT_TOKEN and Render logs.'))
     except ValueError as exc:
         app.logger.warning('Verification rejected: %s', exc)
         return jsonify(ok=False, message=str(exc)), 400

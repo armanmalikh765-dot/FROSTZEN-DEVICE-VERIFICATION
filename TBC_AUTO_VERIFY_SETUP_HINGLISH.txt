@@ -16,3 +16,6 @@ IMPORTANT LIMITATIONS
 - On verification success, the user returns to Telegram and should send /start again if the bot has not automatically received a new update. Telegram Web App close() alone cannot trigger the bot's /start handler.
 - Render DB_PATH=/tmp/frostzen.db is temporary on free instances; records can disappear on restart/redeploy. Use persistent storage/database for durable device locks.
 - Browser ID is not an IMEI or permanent hardware ID. Clearing WebView/browser storage can produce a new ID.
+
+
+UPDATE: Once a Telegram account is verified, every /start command displays the Main Menu directly. The verification page success message is: "You are welcome, your device is verified successfully." A device already linked to another Telegram account is rejected and a blocked notice is attempted.

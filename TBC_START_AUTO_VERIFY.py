@@ -1,4 +1,4 @@
-# FROSTZEN TBC /start TPY - VERIFY ONCE + NO REPEATED MENU
+# FROSTZEN TBC /start TPY - VERIFIED USERS GET MENU ON EVERY /start
 # API_SECRET must exactly match Render API_SHARED_SECRET. Keep it private.
 import requests
 
@@ -23,10 +23,8 @@ else:
                 "🔐 DEVICE VERIFICATION REQUIRED\n\nTap below to verify your device.",
                 reply_markup={"inline_keyboard": [[{"text": "🔐 VERIFY DEVICE", "web_app": {"url": WEBAPP_URL}}]]}
             )
-        elif result.get("menu_sent") or Bot.getData("fz_menu_sent_" + str(user_id)):
-            # Do not send the rewards menu again on repeated /start.
-            bot.sendMessage("✅ Your device is already verified. Your Main Menu was already sent.")
         else:
+            # Once verified, show the full Main Menu on EVERY /start command.
             keyboard = [
                 [{"text": "👤 Account"}, {"text": "👥 Referral"}],
                 [{"text": "🎁 Gift Code"}, {"text": "📺 Watch Ads & Earn"}],
@@ -34,9 +32,11 @@ else:
                 [{"text": "💸 Withdraw"}]
             ]
             bot.sendMessage(
-                "🎉 WELCOME TO FROSTZEN REWARDS BOT!\n\n🔐 Device verified successfully!\n\n👇 Select an option below.",
+                "🎉 WELCOME TO FROSTZEN REWARDS BOT!\n\n"
+                "You are welcome, your device is verified successfully.\n\n"
+                "💰 Complete tasks and earn rewards.\n\n"
+                "👇 Select an option below.",
                 reply_markup={"keyboard": keyboard, "resize_keyboard": True, "is_persistent": True}
             )
-            Bot.saveData("fz_menu_sent_" + str(user_id), True)
     except Exception as e:
         bot.sendMessage("⚠️ Could not check device verification. Please try again later.\n" + str(e)[:160])

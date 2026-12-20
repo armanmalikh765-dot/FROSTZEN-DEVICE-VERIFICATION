@@ -61,3 +61,6 @@ UPDATE: REPEAT /start + SAME DEVICE BLOCK
 - If an account tries another browser after already being bound, it also receives a blocked notice.
 - Deploy all updated project files to GitHub, then Render Manual Deploy > Deploy latest commit. Replace the TBC /start TPY code with the updated file and paste the same API_SHARED_SECRET privately.
 - IMPORTANT: Browser localStorage device ID is not an immutable hardware ID; clearing app/browser data or using another browser profile can bypass this device fingerprint.
+
+
+UPDATE: Once a Telegram account is verified, every /start command displays the Main Menu directly. The verification page success message is: "You are welcome, your device is verified successfully." A device already linked to another Telegram account is rejected and a blocked notice is attempted.
